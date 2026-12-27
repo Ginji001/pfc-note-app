@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PFCノート — かんたん食事記録</title>
+<meta name="description" content="食べたものを記録して、カロリーとPFC（たんぱく質・脂質・炭水化物）を目標と比べられる無料の食事記録アプリ。データは端末の中だけに保存。">
+<meta name="theme-color" content="#ffe6da">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PFCノート">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>PFCノート</h1>
+  <div class="datebar" id="datebar">
+    <button class="icon" id="prevDay" aria-label="前の日">‹</button>
+    <button class="date" id="dateLabel"></button>
+    <button class="icon" id="nextDay" aria-label="次の日">›</button>
+    <input type="date" id="datePick" class="hidden-date" aria-label="日付を選ぶ">
+  </div>
+</header>
+
+<main>
+  <!-- 記録 -->
+  <section id="tab-log" class="tab active">
+    <div class="card summary" id="summary"></div>
+    <div id="meals"></div>
+  </section>
+
+  <!-- 体重 -->
+  <section id="tab-weight" class="tab">
+    <div class="card">
+      <h2>体重を記録</h2>
+      <form id="weightForm" class="row">
+        <input type="number" id="weightInput" step="0.1" min="20" max="300" inputmode="decimal" placeholder="例 62.5" required>
+        <span class="unit">kg</span>
+        <button class="primary" type="submit">記録</button>
+      </form>
+      <p class="muted small" id="weightNote"></p>
+    </div>
+    <div class="card">
+      <h2>推移</h2>
+      <div id="weightChart"></div>
+    </div>
+    <div class="card">
+      <h2>履歴</h2>
+      <ul class="list" id="weightList"></ul>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="tab-settings" class="tab">
+    <div class="card">
+      <h2>あなたの情報</h2>
+      <form id="profileForm" class="grid">
+        <label>性別
+          <select name="sex"><option value="m">男性</option><option value="f">女性</option></select>
+        </label>
+        <label>年齢<input type="number" name="age" min="18" max="100" inputmode="numeric" required></label>
+        <label>身長 cm<input type="number" name="height" min="100" max="230" step="0.1" inputmode="decimal" required></label>
+        <label>体重 kg<input type="number" name="weight" min="20" max="300" step="0.1" inputmode="decimal" required></label>
+        <label class="wide">ふだんの活動量
+          <select name="activity">
+            <option value="1.5">低い（座っていることが多い）</option>
+            <option value="1.75">ふつう（通勤・家事・軽い運動）</option>
+            <option value="2">高い（立ち仕事や活発な運動習慣）</option>
+          </select>
+        </label>
+        <label class="wide">目的
+          <select name="goal">
+            <option value="lose">減量（−500kcal/日）</option>
+            <option value="keep">維持</option>
+            <option value="gain">増量（＋300kcal/日）</option>
+          </select>
+        </label>
+        <fieldset class="wide pfc">
+          <legend>PFCバランス（%）</legend>
+          <label>P たんぱく質<input type="number" name="p" min="5" max="50" inputmode="numeric"></label>
+          <label>F 脂質<input type="number" name="f" min="5" max="60" inputmode="numeric"></label>
+          <label>C 炭水化物<input type="number" name="c" min="5" max="80" inputmode="numeric"></label>
+        </fieldset>
+        <label class="wide">目標カロリーを自分で決める（空欄なら自動）
+          <input type="number" name="customKcal" min="800" max="6000" inputmode="numeric" placeholder="自動計算">
+        </label>
+        <button class="primary wide" type="submit">保存</button>
+      </form>
+      <div id="targetInfo" class="target-info"></div>
+    </div>
+
+    <div class="card">
+      <h2>マイ食品</h2>
+      <p class="muted small">コンビニ商品や外食など、成分表にないものはパッケージの栄養成分表示から登録できます。</p>
+      <ul class="list" id="myFoodList"></ul>
+      <button class="ghost" id="addMyFood">＋ マイ食品を登録</button>
+    </div>
+
+    <div class="card" id="healthCard">
+      <h2>ヘルスケアから取り込み（あすけんの記録など）</h2>
+      <p class="muted small">iPhoneのヘルスケアから書き出したファイル（export.zip）を選ぶと、あすけんなどがヘルスケアに残した「カロリー・PFC・体重」を日ごとに取り込みます。ファイルはこの端末の中だけで読み、どこにも送りません。</p>
+      <div class="btns">
+        <button class="ghost" id="healthBtn">ファイルを選ぶ（export.zip）</button>
+        <input type="file" id="healthFile" accept=".zip,.xml,application/zip,text/xml" hidden>
+      </div>
+      <div id="healthStatus" class="small muted"></div>
+      <div id="healthResult"></div>
+    </div>
+
+    <div class="card">
+      <h2>データ</h2>
+      <p class="muted small">記録はこの端末のブラウザの中だけに保存されます（サーバーには送りません）。機種変更の前には書き出してください。</p>
+      <div class="btns">
+        <button class="ghost" id="exportBtn">書き出し（JSON）</button>
+        <button class="ghost" id="copyBtn">コピー</button>
+        <button class="ghost" id="importBtn">読み込み</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+      <button class="danger-link" id="resetBtn">すべての記録を消す</button>
+    </div>
+
+    <div class="card about">
+      <h2>このアプリについて</h2>
+      <p class="small">食品の栄養成分は<a href="https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html" target="_blank" rel="noopener">日本食品標準成分表（八訂）増補2023年</a>から引用しています（文部科学省 科学技術・学術審議会 資源調査分科会報告）。<span id="dataInfo"></span></p>
+      <p class="small">目標カロリーは、国立健康・栄養研究所の式で出した基礎代謝量に活動量をかけた目安です。病気の治療中の方や妊娠中の方は、医師・管理栄養士の指示を優先してください。</p>
+      <p class="small">無料の写真判定は、OpenAIのCLIP（MITライセンス）を ONNX Runtime Web（MITライセンス）でこの端末の中だけで動かしています。写真はどこにも送りません。</p>
+      <p class="small muted">PFCノート v<span id="appVer"></span></p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="log" class="active"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1.5-3 4-3 7v3h3"/></svg>記録</button>
+  <button data-tab="weight"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8.5 10a3.5 3.5 0 0 1 7 0M12 10l1.5-2"/></svg>体重</button>
+  <button data-tab="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>設定</button>
+</nav>
+
+<!-- 食品を探す -->
+<dialog id="searchDlg" class="sheet">
+  <div class="sheet-head">
+    <button class="icon" data-close aria-label="閉じる">✕</button>
+    <h3 id="searchTitle">食品を追加</h3>
+  </div>
+  <input type="search" id="searchInput" placeholder="食品名で検索（例：ごはん、鶏むね、バナナ）" autocomplete="off">
+  <div class="photo-btns">
+    <button class="photo-btn" id="photoFreeBtn">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <span>写真で判定（無料）<small>料理名の候補・量は自分で</small></span>
+    </button>
+    <button class="photo-btn claude photo-only" id="photoBtn" hidden>
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg>
+      <span>Claudeで推定<small>料理と量まで・利用枠を使う</small></span>
+    </button>
+  </div>
+  <input type="file" id="photoFile" accept="image/*" hidden>
+  <div class="seg" id="searchSeg">
+    <button data-src="all" class="active">すべて</button>
+    <button data-src="recent">最近</button>
+    <button data-src="my">マイ食品</button>
+  </div>
+  <ul class="results" id="results"></ul>
+</dialog>
+
+<!-- 量を決める -->
+<dialog id="amountDlg" class="sheet">
+  <div class="sheet-head">
+    <button class="icon" data-close aria-label="閉じる">✕</button>
+    <h3>量を入力</h3>
+  </div>
+  <p class="food-name" id="amountName"></p>
+  <div class="row amount-row">
+    <input type="number" id="amountInput" min="0" step="any" inputmode="decimal">
+    <span class="unit" id="amountUnit">g</span>
+  </div>
+  <div class="chips" id="amountChips"></div>
+  <div class="preview" id="amountPreview"></div>
+  <div class="btns">
+    <button class="danger-link" id="amountDelete" hidden>この記録を消す</button>
+    <button class="primary" id="amountOk">追加</button>
+  </div>
+</dialog>
+
+<!-- マイ食品 -->
+<dialog id="myFoodDlg" class="sheet">
+  <div class="sheet-head">
+    <button class="icon" data-close aria-label="閉じる">✕</button>
+    <h3>マイ食品</h3>
+  </div>
+  <form id="myFoodForm" class="grid">
+    <label class="wide">名前<input name="name" required maxlength="60" placeholder="例：サラダチキン プレーン"></label>
+    <label class="wide">量の単位<input name="unit" maxlength="12" placeholder="1食・1個・1袋 など" value="1食"></label>
+    <label>エネルギー kcal<input name="kcal" type="number" step="any" min="0" inputmode="decimal" required></label>
+    <label>たんぱく質 g<input name="prot" type="number" step="any" min="0" inputmode="decimal" required></label>
+    <label>脂質 g<input name="fat" type="number" step="any" min="0" inputmode="decimal" required></label>
+    <label>炭水化物 g<input name="cho" type="number" step="any" min="0" inputmode="decimal" required></label>
+    <label>食物繊維 g<input name="fib" type="number" step="any" min="0" inputmode="decimal"></label>
+    <label>食塩相当量 g<input name="nacl" type="number" step="any" min="0" inputmode="decimal"></label>
+    <div class="btns wide">
+      <button type="button" class="danger-link" id="myFoodDelete" hidden>削除</button>
+      <button class="primary" type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="photoDlg" class="sheet">
+  <div class="sheet-head">
+    <button class="icon" data-close aria-label="閉じる">✕</button>
+    <h3 id="photoTitle">写真から追加</h3>
+  </div>
+  <img id="photoPreview" class="photo-preview" alt="" hidden>
+  <p id="photoStatus" class="small muted"></p>
+  <div class="cands" id="photoCands" hidden></div>
+  <ul class="results photo-list" id="photoList"></ul>
+  <div class="btns"><button class="primary wide-btn" id="photoAdd" hidden>まとめて追加</button></div>
+</dialog>
+
+<dialog id="askDlg" class="sheet">
+  <p id="askMsg" class="food-name"></p>
+  <div class="btns">
+    <button class="ghost" id="askCancel">やめる</button>
+    <button class="primary" id="askOk">OK</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="health.js"></script>
+<script src="free.js"></script>
+<script src="photo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

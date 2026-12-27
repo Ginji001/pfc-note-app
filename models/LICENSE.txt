@@ -1,0 +1,4 @@
+clip-vision-q4.*.bin : CLIP ViT-B/32 image encoder (ONNX, 4-bit quantized)
+  Source: https://huggingface.co/Xenova/clip-vit-base-patch32 (onnx/vision_model_q4.onnx), split into 3 parts
+  Original model: OpenAI CLIP (https://github.com/openai/CLIP) — MIT License, Copyright (c) 2021 OpenAI
+vendor/ort : ONNX Runtime Web 1.31.1 — MIT License, Copyright (c) Microsoft Corporation
